@@ -21,6 +21,10 @@
 # include "iscygpty.h"
 #endif
 
+#ifdef SYS_VIMRC_FILE
+# include <glob.h>
+#endif
+
 // Values for edit_type.
 #define EDIT_NONE   0	    // no edit type yet
 #define EDIT_FILE   1	    // file name argument[s] given, use argument list
@@ -3362,6 +3366,29 @@ exe_commands(mparm_T *parmp)
     TIME_MSG("executing command arguments");
 }
 
+#ifdef SYS_VIMRC_FILE
+/*
+ * Source the system vimrc.  The build can give a list for it, "FILE:FILE...",
+ * in which a component can be `*`: they are all sourced, in that order.
+ */
+    static void
+source_sys_vimrc(void)
+{
+    char_u	*list = expand_env_save((char_u *)SYS_VIMRC_FILE);
+    glob_t	files;
+
+    if (list != NULL
+		   && glob((char *)list, GLOB_PATHS, NULL, &files) == 0)
+    {
+	for (size_t i = 0; i < files.gl_pathc; ++i)
+	    (void)do_source((char_u *)files.gl_pathv[i], FALSE, DOSO_NONE,
+									NULL);
+	globfree(&files);
+    }
+    vim_free(list);
+}
+#endif
+
 /*
  * Source startup scripts.
  */
@@ -3420,7 +3447,7 @@ source_startup_scripts(mparm_T *parmp)
 	 * Get system wide defaults, if the file name is defined.
 	 */
 # ifdef SYS_VIMRC_FILE
-	(void)do_source((char_u *)SYS_VIMRC_FILE, FALSE, DOSO_NONE, NULL);
+	source_sys_vimrc();
 # endif
 # ifdef MACOS_X
 	(void)do_source((char_u *)"$VIMRUNTIME/macmap.vim", FALSE,

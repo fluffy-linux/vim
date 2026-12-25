@@ -1256,4 +1256,3 @@
 #if defined(FEAT_NORMAL) && defined(HAVE_XATTR) && !defined(MACOS_X)
 # define FEAT_XATTR
 #endif
-#define SYS_VIMRC_FILE "/sw/vim/etc/vimrc"
