@@ -1,4 +1,4 @@
-#!/usr/bin/nawk -f
+#!/sw/gawk/bin/gawk -f
 #
 # Change "nawk" to "awk" or "gawk" if you get errors.
 #

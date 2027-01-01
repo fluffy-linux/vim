@@ -1,4 +1,4 @@
-#!/usr/bin/env perl
+#!/sw/perl/bin/perl
 #
 # shtags: create a tags file for perl scripts
 #

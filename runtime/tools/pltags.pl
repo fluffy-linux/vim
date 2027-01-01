@@ -1,4 +1,4 @@
-#!/usr/bin/env perl
+#!/sw/perl/bin/perl
 
 # pltags - create a tags file for Perl code, for use by vi(m)
 #

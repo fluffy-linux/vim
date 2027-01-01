@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/sw/python/bin/python3
 #
 # Server that will accept connections from a Vim channel.
 # Run this server and then in Vim you can open the channel:
