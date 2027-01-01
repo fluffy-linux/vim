@@ -2980,6 +2980,18 @@ mch_fsetperm(int fd, long perm)
 #endif
 
 #if defined(HAVE_ACL)
+# if defined(__linux__) && defined(FEAT_XATTR) && !defined(HAVE_POSIX_ACL)
+/*
+ * Linux keeps an ACL in this attribute, in the same form for every file
+ * system.  Vim only copies it, which takes no libacl.
+ */
+#  define HAVE_LINUX_ACL
+#  define LINUX_ACL "system.posix_acl_access"
+typedef struct vim_acl_linux_T {
+    ssize_t len;	// 0: a file without one
+    char    value[];
+} vim_acl_linux_T;
+# endif
 # ifdef HAVE_SYS_ACL_H
 #  include <sys/acl.h>
 # endif
@@ -3229,7 +3241,29 @@ error_exit:
 mch_get_acl(char_u *fname UNUSED)
 {
     vim_acl_T	ret = NULL;
-# ifdef HAVE_POSIX_ACL
+# if defined(HAVE_LINUX_ACL)
+    vim_acl_linux_T *aclent;
+    ssize_t	    len = getxattr((char *)fname, LINUX_ACL, NULL, 0);
+
+    if (len < 0 && errno == ENODATA)
+	len = 0;
+    if (len < 0)
+	return NULL;
+    aclent = malloc(sizeof(vim_acl_linux_T) + len);
+    if (aclent == NULL)
+	return NULL;
+    if (len > 0)
+    {
+	len = getxattr((char *)fname, LINUX_ACL, aclent->value, len);
+	if (len < 0)
+	{
+	    free(aclent);
+	    return NULL;
+	}
+    }
+    aclent->len = len;
+    ret = (vim_acl_T)aclent;
+# elif defined(HAVE_POSIX_ACL)
     ret = (vim_acl_T)acl_get_file((char *)fname, ACL_TYPE_ACCESS);
 # else
 #  ifdef HAVE_SOLARIS_ZFS_ACL
@@ -3306,7 +3340,15 @@ mch_set_acl(char_u *fname UNUSED, vim_acl_T aclent)
 {
     if (aclent == NULL)
 	return;
-# ifdef HAVE_POSIX_ACL
+# if defined(HAVE_LINUX_ACL)
+    // (Without one in the original, one that the file took from its directory
+    // goes, as acl_set_file() has it.)
+    if (((vim_acl_linux_T *)aclent)->len == 0)
+	removexattr((char *)fname, LINUX_ACL);
+    else
+	setxattr((char *)fname, LINUX_ACL, ((vim_acl_linux_T *)aclent)->value,
+					 ((vim_acl_linux_T *)aclent)->len, 0);
+# elif defined(HAVE_POSIX_ACL)
     acl_set_file((char *)fname, ACL_TYPE_ACCESS, (acl_t)aclent);
 # else
 #  ifdef HAVE_SOLARIS_ZFS_ACL
@@ -3329,7 +3371,9 @@ mch_free_acl(vim_acl_T aclent)
 {
     if (aclent == NULL)
 	return;
-# ifdef HAVE_POSIX_ACL
+# if defined(HAVE_LINUX_ACL)
+    free(aclent);
+# elif defined(HAVE_POSIX_ACL)
     acl_free((acl_t)aclent);
 # else
 #  ifdef HAVE_SOLARIS_ZFS_ACL
